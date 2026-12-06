@@ -9,11 +9,13 @@ find_package(SDL3 REQUIRED CONFIG)
 include(FetchContent)
 FetchContent_Declare(stb GIT_REPOSITORY https://github.com/nothings/stb.git GIT_TAG master GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(stb)
+FetchContent_Declare(miniaudio GIT_REPOSITORY https://github.com/mackron/miniaudio.git GIT_TAG 0.11.22 GIT_SHALLOW TRUE SOURCE_SUBDIR none)
+FetchContent_MakeAvailable(miniaudio)
 
 find_program(GLSLC glslc HINTS $ENV{VULKAN_SDK}/bin REQUIRED)
 
 # --- simulation core (no rendering deps, unit tested) ---
-add_library(tidewell_sim game/sim/strategies.cpp game/sim/tournament.cpp)
+add_library(tidewell_sim game/sim/strategies.cpp game/sim/tournament.cpp game/sim/games.cpp)
 target_include_directories(tidewell_sim PUBLIC game)
 
 # --- shaders -> SPIR-V ---
@@ -31,9 +33,9 @@ endforeach()
 add_custom_target(shaders DEPENDS ${SPV_OUT})
 
 # --- game executable ---
-add_executable(tidewell game/main.cpp game/world.cpp game/ui.cpp game/story.cpp
+add_executable(tidewell game/main.cpp game/world.cpp game/ui.cpp game/acts/act1_harbor.cpp game/acts/act2_market.cpp game/acts/act3_fog.cpp game/acts/act4_reef.cpp game/acts/act5_hill.cpp game/acts/act6_cove.cpp game/acts/act7_epilogue.cpp engine/audio/audio.cpp
   engine/platform/window.cpp engine/render/vk_context.cpp engine/render/font.cpp engine/render/stb_impl.cpp)
-target_include_directories(tidewell PRIVATE engine game ${stb_SOURCE_DIR})
+target_include_directories(tidewell PRIVATE engine game ${stb_SOURCE_DIR} ${miniaudio_SOURCE_DIR})
 target_link_libraries(tidewell PRIVATE tidewell_sim Vulkan::Vulkan SDL3::SDL3)
 target_compile_definitions(tidewell PRIVATE TW_SHADER_DIR="${CMAKE_BINARY_DIR}/shaders" TW_ASSET_DIR="${CMAKE_SOURCE_DIR}/assets")
 add_dependencies(tidewell shaders)

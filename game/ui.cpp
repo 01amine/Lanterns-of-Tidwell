@@ -159,12 +159,9 @@ void TallyBoard::draw(VkContext& r, Font& font, const Assets& a, float time) {
     r.rect(x - 2 * u, y - 2 * u, bw + 4 * u, bh + 4 * u, kWoodDark, 4 * u);
     r.rect(x, y, bw, bh, kWood, 3 * u);
     float tsz = 7 * u;
-    std::string title = "Harbor tally board";
     font.draw(title, x + (bw - font.measure(title, tsz)) * 0.5f, y + 3 * u, tsz, {0.98f, 0.90f, 0.70f});
     float gx = x + 5 * u + lw, gy = y + 13 * u + hh;
     float lsz = 6 * u;
-    const char* colL[2] = {"they share", "they hide"};
-    const char* rowL[2] = {"you share", "you hide"};
     for (int c = 0; c < 2; ++c) {
         Color col = c == 0 ? kShare : kHide;
         font.draw(colL[c], gx + c * cw + (cw - font.measure(colL[c], lsz)) * 0.5f, gy - hh + 3 * u, lsz, col);
@@ -185,10 +182,41 @@ void TallyBoard::draw(VkContext& r, Font& font, const Assets& a, float time) {
             float isz = 9 * u, nsz = 7 * u;
             r.sprite(a.fish, {0, 0, 16, 16}, cx + 4 * u, cy + 3.5f * u, isz, isz);
             font.draw("you " + std::to_string(you[rr][c]), cx + 4 * u + isz + 2 * u, cy + 4 * u, nsz, kInk);
-            font.draw("them " + std::to_string(them[rr][c]), cx + 4 * u + isz + 2 * u, cy + 13.5f * u, nsz, {0.45f, 0.32f, 0.22f});
+            font.draw(themWord + " " + std::to_string(them[rr][c]), cx + 4 * u + isz + 2 * u, cy + 13.5f * u, nsz, {0.45f, 0.32f, 0.22f});
             if (cmp && rr == 1) font.draw("<- more!", cx + cw - 2 * u, cy + 4 * u, nsz, kGold);
         }
     }
+}
+
+const Color kInkC{0.24f, 0.15f, 0.10f}, kGoldC{1.0f, 0.80f, 0.32f}, kShareC{0.36f, 0.85f, 0.45f}, kHideC{0.95f, 0.38f, 0.32f};
+
+void panel(VkContext& r, Box b, float u, bool parchment) {
+    r.rect(b.x - 2 * u, b.y - 2 * u, b.w + 4 * u, b.h + 4 * u, kWoodDark, 5 * u);
+    if (parchment) {
+        r.rect(b.x, b.y, b.w, b.h, kParch, 4 * u);
+        r.rect(b.x + 3 * u, b.y + 3 * u, b.w - 6 * u, b.h - 6 * u, {0.98f, 0.93f, 0.80f}, 3 * u);
+    } else r.rect(b.x, b.y, b.w, b.h, kWood, 4 * u);
+}
+
+bool button(VkContext& r, Font& font, const InputState& in, Box b, const std::string& text, Color base, bool enabled) {
+    bool hover = enabled && b.hit(in.mouseX, in.mouseY);
+    float u = uiScale(r);
+    Color c = enabled ? base : Color{0.6f, 0.58f, 0.55f};
+    r.rect(b.x, b.y + 1.5f * u, b.w, b.h, {c.r * 0.55f, c.g * 0.55f, c.b * 0.55f}, 3 * u);
+    r.rect(b.x, b.y - (hover ? 1 * u : 0), b.w, b.h, hover ? Color{std::min(1.0f, c.r * 1.12f), std::min(1.0f, c.g * 1.12f), std::min(1.0f, c.b * 1.12f)} : c, 3 * u);
+    float size = std::min(8.0f * u, b.h * 0.55f);
+    float tw = font.measure(text, size);
+    if (tw > b.w - 6 * u) size *= (b.w - 6 * u) / tw, tw = font.measure(text, size);
+    font.draw(text, b.x + (b.w - tw) * 0.5f, b.y + (b.h - size) * 0.5f - (hover ? 1 * u : 0), size, {0.15f, 0.09f, 0.05f});
+    return enabled && in.clicked && b.hit(in.mouseX, in.mouseY);
+}
+
+void textCentered(Font& font, const std::string& text, float cx, float y, float size, Color c) {
+    font.draw(text, cx - font.measure(text, size) * 0.5f, y, size, c);
+}
+
+void textWrapped(Font& font, const std::string& text, float x, float y, float size, float width, Color c) {
+    for (auto& l : font.wrap(text, size, width)) { font.draw(l, x, y, size, c); y += font.lineHeight(size); }
 }
 
 void drawHud(VkContext& r, Font& font, const std::string& objective, const std::string& stats) {

@@ -25,6 +25,7 @@ struct Assets {
     Texture* netFull = nullptr;
     Texture* crane = nullptr;
     std::map<std::string, Texture*> sheets, faces;   // by character folder name
+    std::map<std::string, Texture*> animals;         // 2-frame animal sheets
 
     void load(VkContext& r, const std::string& assetRoot) {
         root = assetRoot;
@@ -43,7 +44,15 @@ struct Assets {
         net = r.loadTexture(P("/Backgrounds/Vehicles/FishNet.png"));
         netFull = r.loadTexture(P("/Backgrounds/Vehicles/FishNetFull.png"));
         crane = r.loadTexture(P("/Backgrounds/Vehicles/Crane.png"));
-        for (const char* c : {"Boy", "Villager2", "Noble", "Child", "Woman", "Inspector", "Master"}) {
+        const std::pair<const char*, const char*> animalFiles[] = {
+            {"Cat", "Cat/SpriteSheet.png"}, {"Chicken", "Chicken/SpriteSheetWhite.png"}, {"Dog", "Dog/SpriteSheet.png"},
+            {"WildBoar", "WildBoar/SpriteSheet.png"}, {"Hamster", "Hamster/SpriteSheet.png"}, {"Cow", "Cow/SpriteSheetWhite.png"},
+            {"Parrot", "Parrot/SpriteSheetRed.png"}, {"Frog", "Frog/SpriteSheet.png"}};
+        for (auto& [n, f] : animalFiles) animals[n] = r.loadTexture(P(std::string("/Actor/Animal/") + f));
+        faces["Cat"] = r.loadTexture(P("/Actor/Animal/Cat/Faceset.png"));
+        faces["Parrot"] = r.loadTexture(P("/Actor/Animal/Parrot/FacesetRed.png"));
+        for (const char* c : {"Boy", "Villager2", "Noble", "Child", "Woman", "Inspector", "Master", "Villager3", "Villager4",
+                              "Villager5", "Caveman2", "Hunter", "Cavegirl2", "OldMan2", "Skeleton", "OldWoman"}) {
             sheets[c] = r.loadTexture(P(std::string("/Actor/Character/") + c + "/SpriteSheet.png"));
             faces[c] = r.loadTexture(P(std::string("/Actor/Character/") + c + "/Faceset.png"));
         }

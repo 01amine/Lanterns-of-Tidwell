@@ -20,7 +20,7 @@ Window::~Window() {
 void Window::poll(InputState& in) {
     in.clicked = false;
     in.resized = false;
-    in.interact = in.navUp = in.navDown = false;
+    in.journal = in.interact = in.navUp = in.navDown = false;
     in.number = 0;
     float scale = SDL_GetWindowPixelDensity(win_);
     int pw, ph; drawableSize(pw, ph);
@@ -37,6 +37,7 @@ void Window::poll(InputState& in) {
         case SDL_EVENT_KEY_DOWN:
             if (e.key.repeat) break;
             if (e.key.key == SDLK_ESCAPE) in.quit = true;
+            if (e.key.key == SDLK_J || e.key.key == SDLK_TAB) in.journal = true;
             if (e.key.key == SDLK_E || e.key.key == SDLK_SPACE || e.key.key == SDLK_RETURN) in.interact = true;
             if (e.key.key == SDLK_UP || e.key.key == SDLK_W) in.navUp = true;
             if (e.key.key == SDLK_DOWN || e.key.key == SDLK_S) in.navDown = true;

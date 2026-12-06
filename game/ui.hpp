@@ -58,6 +58,9 @@ private:
 // The village tally board: a 2x2 table the player fills in by living through outcomes.
 struct TallyBoard {
     bool visible = false;
+    std::string title = "Harbor tally board";
+    std::string rowL[2] = {"you share", "you hide"}, colL[2] = {"they share", "they hide"};
+    std::string themWord = "them";
     bool known[2][2] = {};             // [you: 0 share / 1 hide][them: 0 share / 1 hide]
     int you[2][2] = {{3, 0}, {5, 1}};
     int them[2][2] = {{3, 5}, {0, 1}};
@@ -69,6 +72,13 @@ struct TallyBoard {
 };
 
 void drawHud(VkContext& r, Font& font, const std::string& objective, const std::string& stats);
+
+// Immediate-mode helpers for minigame screens.
+void panel(VkContext& r, Box b, float u, bool parchment = true);
+bool button(VkContext& r, Font& font, const InputState& in, Box b, const std::string& text, Color base, bool enabled = true);
+void textCentered(Font& font, const std::string& text, float cx, float y, float size, Color c);
+void textWrapped(Font& font, const std::string& text, float x, float y, float size, float width, Color c);
+extern const Color kInkC, kGoldC, kShareC, kHideC;
 float uiScale(VkContext& r);
 
 }  // namespace tw
