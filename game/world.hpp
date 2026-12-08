@@ -20,6 +20,7 @@ struct Actor {
     bool moving = false;
     bool talkable = true;
     bool animal = false;
+    bool acting = false;           // swinging a tool (adventurer sheet only)
     // wandering
     bool wander = false;
     float homeX = 0, homeY = 0, radius = 40, tx = -1, ty = -1, wait = 0;
@@ -52,6 +53,10 @@ public:
     bool netFull = false;
     float reefHealth = 1.0f;       // Coral Beach visuals
     bool fog = false;
+    float flood = 0;               // Last Tide: rows of shore under water
+    struct Splash { float x, y, t = 0; };
+    std::vector<Splash> splashes;  // one-shot water bursts (world pixels)
+    void splashAt(float x, float y) { splashes.push_back({x, y, 0}); }
     Color tint{0, 0, 0, 0};        // ambient overlay (dusk, sunset...)
 
     void load(const Assets& a, Zone z, const Progress& p);

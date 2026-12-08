@@ -1,10 +1,10 @@
-// Lanterns of Tidewell: a game about game theory.
-#include "acts/act.hpp"
+// Tidewell: Last Tide. Survive three disasters, find the saboteur, learn game theory.
 #include "assets.hpp"
 #include "audio/audio.hpp"
 #include "platform/window.hpp"
 #include "render/font.hpp"
 #include "render/vk_context.hpp"
+#include "survival/match.hpp"
 #include "ui.hpp"
 #include "world.hpp"
 #include <cmath>
@@ -21,7 +21,7 @@ using namespace tw;
 namespace {
 
 std::string prefPath(const char* file) {
-    char* pref = SDL_GetPrefPath("Tidewell", "Lanterns");
+    char* pref = SDL_GetPrefPath("Tidewell", "LastTide");
     std::string p = pref ? std::string(pref) + file : file;
     SDL_free(pref);
     return p;
@@ -39,135 +39,92 @@ std::string nearbyNpc(World& w) {
     return best;
 }
 
-const char* zoneMusic(Zone z) {
-    switch (z) {
-        case Zone::Village: return "33 - Calm Village.ogg";
-        case Zone::Market: return "20 - Good Time.ogg";
-        case Zone::Cliffs: return "13 - Mystical.ogg";
-        case Zone::Reef: return "18 - Aquatic.ogg";
-        case Zone::Hill: return "31 - Sunny.ogg";
-        default: return "39 - Boat.ogg";
-    }
-}
-
-// Small talk when nobody's mission is about this character.
-std::string chatter(const std::string& id, int act) {
-    if (id == "pip") return act <= 2 ? "Did you know the cat only comes out when everyone stops shouting?" : "You're the best keeper ever, Wren!";
-    if (id == "marta") return "Bread's fresh. Honest folk pay honest prices, dear.";
-    if (id == "bram") return "Calm sea today. Good for fishing, and for thinking.";
-    if (id == "silas") return "Business is business, keeper. Nothing personal.";
-    if (id == "fennick") return "Everything is a game if you look closely enough!";
-    if (id == "odo") return "The fog teaches patience.";
-    if (id == "rook") return "Arr. The sea keeps its own score.";
-    if (id == "ysolde") return "I'm so proud of you, Wren.";
-    if (id == "cat") return "Mrrrow.";
-    if (id == "hen" || id == "chicken") return "Bawk!";
-    return "Lovely day in Tidewell, isn't it?";
-}
-
-struct Journal {
+// Records and the concepts you've shown you understand (J / Tab).
+struct Records {
     bool open = false;
-    void draw(VkContext& r, Font& font, const InputState& in, const Progress& p, int act, const std::string& objective) {
+    void draw(VkContext& r, Font& font, const InputState& in, const Progress& p) {
         if (!open) return;
         float W = r.width(), H = r.height(), u = uiScale(r);
         r.rect(0, 0, W, H, {0.02f, 0.03f, 0.06f, 0.6f});
-        float pw = std::min(W * 0.95f, 320 * u), ph = std::min(H * 0.94f, 200 * u);
+        float pw = std::min(W * 0.95f, 300 * u), ph = std::min(H * 0.94f, 180 * u);
         Box b{(W - pw) / 2, (H - ph) / 2, pw, ph};
         panel(r, b, u);
-        textCentered(font, "Ysolde's Journal", W / 2, b.y + 5 * u, 12 * u, kInkC);
-        float x = b.x + 10 * u, y = b.y + 22 * u;
-        font.draw("Now: " + objective, x, y, 7 * u, {0.5f, 0.32f, 0.2f}); y += 12 * u;
-        const char* acts[] = {"", "The Harbor", "The Market", "The Fog", "The Reef", "The Hill", "Pirate Cove", "Tidewell Evolves"};
-        for (int a = 1; a <= kActs; ++a) {
-            bool d = p.done[size_t(a)];
-            std::string s = std::string(d ? "[x] " : (a == act ? "[>] " : "[ ] ")) + acts[a];
-            font.draw(s, x, y, 7 * u, d ? kInkC : Color{0.55f, 0.5f, 0.45f});
-            for (int k = 0; k < 3; ++k) r.rect(x + 95 * u + k * 8 * u, y + 1 * u, 6 * u, 6 * u, k < p.stars[size_t(a)] ? kGoldC : Color{0.8f, 0.74f, 0.62f}, 3 * u, k < p.stars[size_t(a)] ? 2 * u : 0);
-            y += 11 * u;
-        }
-        font.draw("Shells: " + std::to_string(p.shells), x, y + 3 * u, 7 * u, kInkC);
-        // Mastery map
-        float mx = b.x + pw * 0.52f, my = b.y + 22 * u;
+        textCentered(font, "Keeper's Records", W / 2, b.y + 5 * u, 12 * u, kInkC);
+        float x = b.x + 12 * u, y = b.y + 26 * u;
+        font.draw("Runs played: " + std::to_string(p.runs), x, y, 7 * u, kInkC); y += 11 * u;
+        font.draw("Victories: " + std::to_string(p.wins), x, y, 7 * u, kInkC); y += 11 * u;
+        font.draw("Best score: " + std::to_string(p.best), x, y, 7 * u, kInkC);
+        float mx = b.x + pw * 0.45f, my = b.y + 26 * u;
         font.draw("Mastery map", mx, my, 8 * u, kInkC); my += 13 * u;
         const std::pair<const char*, const char*> concepts[] = {
-            {"dilemma", "Prisoner's dilemma"}, {"dominant", "Dominant strategy"}, {"repeated", "Repeated games"}, {"titfortat", "Tit-for-Tat"},
-            {"noise", "Noise"}, {"forgiveness", "Forgiveness"}, {"commons", "Commons"}, {"rules", "Rules & fines"},
-            {"coordination", "Coordination"}, {"nash", "Nash equilibrium"}, {"commitment", "Commitment"}, {"ultimatum", "Fairness"},
-            {"backward", "Backward induction"}, {"mixed", "Mixed strategies"}, {"evolution", "Evolution"}};
-        float rowH = std::min(10 * u, (ph - 45 * u) / 15.0f);
+            {"dilemma", "Prisoner's dilemma"}, {"dominant", "Dominant strategy"}, {"publicgoods", "Public goods"},
+            {"coordination", "Coordination"}, {"nash", "Nash equilibrium"}, {"bayes", "Bayes' rule"},
+            {"probability", "Probability"}, {"ev", "Expected value"}, {"mixed", "Mixed strategies"}};
         for (auto& [k, label] : concepts) {
             auto it = p.mastery.find(k);
             int m = it == p.mastery.end() ? -1 : it->second;
-            font.draw(label, mx, my, std::min(6.5f * u, rowH * 0.8f), m < 0 ? Color{0.65f, 0.6f, 0.55f} : kInkC);
-            for (int s = 0; s < 3; ++s) r.rect(mx + 85 * u + s * 7 * u, my + 1 * u, 5 * u, 5 * u, s < m ? kGoldC : Color{0.8f, 0.74f, 0.62f}, 2.5f * u);
-            my += rowH;
+            font.draw(label, mx, my, 6.5f * u, m < 0 ? Color{0.65f, 0.6f, 0.55f} : kInkC);
+            for (int s = 0; s < 3; ++s) r.rect(mx + 90 * u + s * 8 * u, my + 1 * u, 6 * u, 6 * u, s < m ? kGoldC : Color{0.8f, 0.74f, 0.62f}, 3 * u);
+            my += 11 * u;
         }
         if (button(r, font, in, {b.x + pw - 60 * u, b.y + ph - 18 * u, 50 * u, 13 * u}, "Close (J)", {0.9f, 0.8f, 0.6f})) open = false;
     }
 };
 
+void howToPlay(PageView& pages) {
+    pages.show({"How to play", "Last Tide",
+                "A storm, a flood and a tsunami are coming to Tidewell. Each round lasts about 2 minutes:\n\n"
+                "1. TASKS: run between glowing stations and press E. Red stations were sabotaged: repair them.\n"
+                "2. SHELTER: secretly give rations to the shared store. A payoff matrix shows the temptation.\n"
+                "3. MEETING: vote out who you think the saboteur is. The suspicion panel shows the probabilities.\n"
+                "4. THE WAVE: a random strength from the forecast. If your defense is high enough, it holds.",
+                "", -1, false});
+    pages.show({"The villagers are strategies", "",
+                "Bram copies what the village did. Silas never gives. Pip trusts everyone. Marta never forgives. "
+                "Fennick tests, then follows the numbers. Old Odo forgives one mistake.\n\n"
+                "Learn how each one reacts, because one of them (or you!) is the saboteur.",
+                "J / Tab: records and mastery map", -1, false});
+}
+
 }  // namespace
 
 int main() {
     try {
-        Window window("Lanterns of Tidewell", 1280, 800);
+        Window window("Tidewell: Last Tide", 1280, 800);
         VkContext r(window.handle(), TW_SHADER_DIR);
         Assets assets; assets.load(r, TW_ASSET_DIR);
         Font font(r, assets.fontPath(), 48.0f);
         Audio audio;
         World world;
-        Dialogue dlg; PageView pages; TallyBoard board; Journal journal;
+        Dialogue dlg; PageView pages; Records records;
         Progress prog;
-        std::string savePath = prefPath("save.txt"), tpath = prefPath("telemetry.jsonl");
+        std::string savePath = prefPath("records.txt"), tpath = prefPath("telemetry.jsonl");
         std::printf("telemetry: %s\nsave: %s\n", tpath.c_str(), savePath.c_str());
         std::ofstream telemetry(tpath, std::ios::app);
-        bool hasSave = Progress{}.load(savePath);
+        prog.load(savePath);
 
-        Ctx ctx{world, dlg, pages, board, prog, assets, audio, telemetry, {}};
-        ctx.save = [&] {
-            prog.zone = world.zone; prog.x = world.actors[0].x; prog.y = world.actors[0].y;
-            prog.save(savePath);
+        Ctx ctx{world, dlg, pages, prog, assets, audio, telemetry, {}};
+        ctx.save = [&] { prog.save(savePath); };
+        Match match(ctx);
+
+        auto toTitle = [&] {
+            world.load(assets, Zone::Village, prog);
+            world.tint = {0.1f, 0.12f, 0.25f, 0.25f};
+            ctx.music("33 - Calm Village.ogg");
         };
-        std::vector<std::unique_ptr<Act>> acts;
-        acts.push_back(makeAct1(ctx)); acts.push_back(makeAct2(ctx)); acts.push_back(makeAct3(ctx)); acts.push_back(makeAct4(ctx));
-        acts.push_back(makeAct5(ctx)); acts.push_back(makeAct6(ctx)); acts.push_back(makeAct7(ctx));
-        auto active = [&]() -> Act* { int a = prog.currentAct(); return a <= kActs ? acts[size_t(a - 1)].get() : nullptr; };
-        auto music = [&](Zone z) { audio.music(assets.root + kNinja + "/Audio/Musics/" + zoneMusic(z)); };
-
-        auto enterZone = [&](Zone z, float x, float y) {
-            world.load(assets, z, prog);
-            if (x >= 0) { world.actors[0].x = x; world.actors[0].y = y; }
-            if (prog.has("ysolde_home") && z == Zone::Village && !world.find("ysolde")) world.addActor("ysolde", "Grandma Ysolde", "OldWoman", 16, 13, Dir::Right);
-            music(z);
-            ctx.log(std::string("\"event\":\"zone\",\"zone\":\"") + zoneName(z) + "\"");
-        };
-
+        toTitle();
         bool title = true;
-        auto newGame = [&] {
-            prog = Progress{};
-            enterZone(Zone::Village, -1, -1);
-            pages.show({"Tidewell", "a page from Grandma Ysolde's journal",
-                        "Our lanterns don't burn on oil. They burn on trust.\n\nWhen people stop trusting each other, the lights go out, one by one.\n\n"
-                        "If you're reading this, Wren, I'm gone, and the lanterns need a new keeper.", "", -1, false},
-                       [&] { pages.show({"Keeper's duty", "", "Talk to the villagers. Help them settle their quarrels. Every quarrel is a little game.\n\n"
-                                                              "Watch what happens when they play. The lantern will light itself when the village understands.",
-                                         "", -1, false}, nullptr); });
-            ctx.save();
-        };
-        enterZone(Zone::Village, -1, -1);
 
-        // Debug: TW_DEBUG_SCENE=village|market|cliffs|reef|hill|cove (unlocks earlier acts), TW_PRINT_WINDOW_ID=1.
-        if (const char* scene = std::getenv("TW_DEBUG_SCENE")) {
-            std::string s = scene;
-            const char* names[] = {"village", "market", "cliffs", "reef", "hill", "cove"};
-            for (int z = 0; z < 6; ++z) if (s == names[z]) {
-                prog = Progress{};
-                for (int a = 1; a <= z; ++a) prog.done[size_t(a)] = true;
-                enterZone(Zone(z), -1, -1);
-            }
-            if (s == "epilogue") { prog = Progress{}; for (int a = 1; a <= 6; ++a) prog.done[size_t(a)] = true; prog.flags.insert("ysolde_home"); enterZone(Zone::Village, -1, -1); }
+        // Debug: TW_DEBUG_ROLE=crew|saboteur starts a run at once; TW_TASK_TIME=seconds shortens the task phase.
+        Match::Options opts;
+        if (const char* t = std::getenv("TW_TASK_TIME")) opts.taskTime = float(std::atof(t));
+        auto play = [&](int role) {
+            Match::Options o = opts; o.role = role;
+            dlg.clear();
+            match.start(o);
             title = false;
-        }
+        };
+        if (const char* role = std::getenv("TW_DEBUG_ROLE")) play(std::string(role) == "saboteur" ? 1 : 0);
 #ifdef __APPLE__
         if (std::getenv("TW_PRINT_WINDOW_ID")) {
             void* nsw = SDL_GetPointerProperty(SDL_GetWindowProperties(window.handle()), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr);
@@ -178,10 +135,7 @@ int main() {
 
         Camera cam;
         InputState in;
-        float walkTx = -1, walkTy = -1, fade = 0, safeX = 0, safeY = 0, autosave = 0;
-        int fadeDir = 0;
-        const Exit* pending = nullptr;
-        Exit pendingExit{};
+        float walkTx = -1, walkTy = -1;
         std::string talkTarget;
         uint64_t start = SDL_GetTicks(), last = start;
         while (!in.quit) {
@@ -197,33 +151,35 @@ int main() {
                 world.update(dt, t);
                 cam.x = std::max(0.0f, (world.pierCol + 1) * kTile - r.width() / cam.zoom / 2 + std::sin(t * 0.1f) * 40);
                 cam.y = std::max(0.0f, (world.seaRow - 4) * kTile - r.height() / cam.zoom / 2);
+                world.flood = 0.6f + 0.4f * std::sin(t * 0.7f);
                 world.draw(r, assets, cam, t, "");
                 world.drawLights(r, cam, t);
                 float W = r.width(), H = r.height(), u = uiScale(r);
                 r.rect(0, 0, W, H, {0.02f, 0.03f, 0.08f, 0.35f});
-                textCentered(font, "Lanterns of Tidewell", W / 2 + 2 * u, H * 0.22f + 2 * u, 24 * u, {0.1f, 0.06f, 0.03f});
-                textCentered(font, "Lanterns of Tidewell", W / 2, H * 0.22f, 24 * u, kGoldC);
-                textCentered(font, "a little island where trust is the light", W / 2, H * 0.22f + 30 * u, 8 * u, {0.95f, 0.9f, 0.8f});
-                float bw = 110 * u, bh = 20 * u, by = H * 0.55f;
-                if (hasSave && button(r, font, in, {W / 2 - bw / 2, by, bw, bh}, "Continue", kGoldC)) {
-                    prog.load(savePath);
-                    enterZone(prog.zone, prog.x, prog.y);
-                    title = false;
-                }
-                if (button(r, font, in, {W / 2 - bw / 2, by + (hasSave ? 26 * u : 0), bw, bh}, "New game", hasSave ? Color{0.9f, 0.8f, 0.6f} : kGoldC) ||
-                    (!hasSave && in.interact)) {
-                    newGame();
-                    title = false;
-                }
+                bool ui = pages.active() || records.open;
+                if (pages.active()) pages.update(dt, in);
+                textCentered(font, "LAST TIDE", W / 2 + 2 * u, H * 0.18f + 2 * u, 28 * u, {0.1f, 0.06f, 0.03f});
+                textCentered(font, "LAST TIDE", W / 2, H * 0.18f, 28 * u, kGoldC);
+                textCentered(font, "a Tidewell survival game: 3 disasters, 1 saboteur, and the game theory to survive", W / 2, H * 0.18f + 34 * u, 7 * u, {0.95f, 0.9f, 0.8f});
+                float bw = 120 * u, bh = 20 * u, by = H * 0.5f;
+                const InputState none{};
+                const InputState& bi = ui ? none : in;
+                if (button(r, font, bi, {W / 2 - bw / 2, by, bw, bh}, "Play", kGoldC) || (!ui && in.interact)) play(-1);
+                if (button(r, font, bi, {W / 2 - bw / 2, by + 26 * u, bw, bh}, "How to play", {0.9f, 0.8f, 0.6f})) howToPlay(pages);
+                if (button(r, font, bi, {W / 2 - bw / 2, by + 52 * u, bw, bh}, "Records", {0.9f, 0.8f, 0.6f}) || (!pages.active() && in.journal)) records.open = !records.open;
+                if (prog.runs > 0) textCentered(font, "Runs " + std::to_string(prog.runs) + "   Wins " + std::to_string(prog.wins) + "   Best " + std::to_string(prog.best),
+                                                W / 2, by + 80 * u, 7 * u, {0.95f, 0.9f, 0.8f});
+                records.draw(r, font, in, prog);
+                pages.draw(r, font, t);
                 r.endFrame();
                 continue;
             }
 
-            Act* act = active();
             Actor& me = world.actors[0];
-            bool modal = act && act->modal();
-            bool ui = pages.active() || dlg.active() || modal || journal.open || fadeDir != 0;
-            if (in.journal && !pages.active() && !dlg.active() && !modal) journal.open = !journal.open;
+            bool modal = match.modal();
+            bool busy = pages.active() || dlg.active();
+            bool ui = busy || modal || records.open;
+            if (in.journal && !busy && !modal) records.open = !records.open;
             if (pages.active()) pages.update(dt, in);
             else if (dlg.active()) dlg.update(dt, in, r, font, assets);
             else if (!ui) {
@@ -250,69 +206,42 @@ int main() {
                 me.moving = len > 0;
                 if (me.moving) {
                     mx /= len; my /= len;
-                    float speed = 72.0f * dt, ox = me.x, oy = me.y;
+                    float speed = 80.0f * dt, ox = me.x, oy = me.y;
                     world.moveActor(me, mx * speed, my * speed);
                     if (std::abs(mx) > std::abs(my)) me.dir = mx > 0 ? Dir::Right : Dir::Left;
                     else me.dir = my > 0 ? Dir::Down : Dir::Up;
                     me.anim += dt;
                     if (walkTx >= 0 && std::hypot(me.x - ox, me.y - oy) < 0.01f) walkTx = -1;
                 }
-                if (in.interact) talkNow = nearbyNpc(world);
+                if (in.interact && !match.interact()) talkNow = nearbyNpc(world);
                 if (!talkNow.empty()) {
                     Actor* a = world.find(talkNow);
-                    if (a) {   // face each other
+                    if (a && !a->animal) {
                         float dx = me.x - a->x, dy = me.y - a->y;
-                        if (!a->animal) a->dir = std::abs(dx) > std::abs(dy) ? (dx > 0 ? Dir::Right : Dir::Left) : (dy > 0 ? Dir::Down : Dir::Up);
+                        a->dir = std::abs(dx) > std::abs(dy) ? (dx > 0 ? Dir::Right : Dir::Left) : (dy > 0 ? Dir::Down : Dir::Up);
                     }
-                    if (!(act && act->talk(talkNow)) && a) dlg.say(a->name, a->animal ? "" : a->sheet, chatter(talkNow, prog.currentAct()));
+                    if (!match.talk(talkNow) && a) dlg.say(a->name, "", a->id == "cat" ? "Mrrrow." : "...");
                 }
-                // exits
-                if (const Exit* ex = world.exitAt(me.x, me.y)) {
-                    if (ex->needAct > 0 && !prog.done[size_t(ex->needAct)]) {
-                        Actor* g = world.find(ex->lockedBy);
-                        dlg.say(g ? g->name : "", g ? g->sheet : "", ex->lockedMsg);
-                        me.x = safeX; me.y = safeY; walkTx = -1;
-                    } else { pendingExit = *ex; pending = &pendingExit; fadeDir = 1; walkTx = -1; }
-                } else { safeX = me.x; safeY = me.y; }
             }
             if (ui) me.moving = false;
-            if (fadeDir != 0) {
-                fade += fadeDir * dt * 3;
-                if (fadeDir > 0 && fade >= 1 && pending) {
-                    fade = 1; fadeDir = -1;
-                    enterZone(pending->to, pending->sx * kTile + kTile / 2, pending->sy * kTile + kTile / 2);
-                    safeX = world.actors[0].x; safeY = world.actors[0].y;
-                    pending = nullptr;
-                    cam.x = -1;   // snap
-                    if (Act* a = active(); a && a->zone() == world.zone) a->onEnter();
-                    ctx.save();
-                } else if (fadeDir < 0 && fade <= 0) { fade = 0; fadeDir = 0; }
-            }
             world.update(dt, t);
-            if (act) act->update(dt);
-            if ((autosave += dt) > 20 && !ui) { autosave = 0; ctx.save(); }
+            match.update(dt, in, busy || records.open);
 
-            Actor& me2 = world.actors[0];
-            float fx = me2.x, fy = me2.y;
             float vw = r.width() / cam.zoom, vh = r.height() / cam.zoom;
-            if (act && act->focus(fx, fy)) { fx += vw * 0.12f; fy += vh * 0.06f; }
-            float tx = std::clamp(fx - vw * 0.5f, 0.0f, std::max(0.0f, world.cols * kTile - vw));
-            float ty = std::clamp(fy - vh * 0.5f, 0.0f, std::max(0.0f, world.rows * kTile - vh));
-            if (cam.x < 0) { cam.x = tx; cam.y = ty; }
+            float tx = std::clamp(me.x - vw * 0.5f, 0.0f, std::max(0.0f, world.cols * kTile - vw));
+            float ty = std::clamp(me.y - vh * 0.5f, 0.0f, std::max(0.0f, world.rows * kTile - vh));
             cam.x += (tx - cam.x) * std::min(1.0f, dt * 6); cam.y += (ty - cam.y) * std::min(1.0f, dt * 6);
 
-            std::string near = ui ? "" : nearbyNpc(world);
-            world.draw(r, assets, cam, t, near);
+            world.draw(r, assets, cam, t, ui ? "" : nearbyNpc(world));
             world.drawLights(r, cam, t);
-            board.draw(r, font, assets, t);
-            std::string obj = act ? act->objective() : "Every lantern burns. Explore Tidewell!";
-            if (!pages.active() && !modal) drawHud(r, font, std::string(zoneName(world.zone)) + "  |  " + obj, act ? act->stats() : "");
-            if (act) act->drawUI(r, font, in, t);
-            journal.draw(r, font, in, prog, prog.currentAct(), obj);
+            match.drawWorld(r, font, cam, t);
+            match.drawUI(r, font, in, t);
+            records.draw(r, font, in, prog);
             dlg.draw(r, font, assets, in);
             pages.draw(r, font, t);
-            if (fade > 0) r.rect(0, 0, r.width(), r.height(), {0, 0, 0, std::min(1.0f, fade)});
             r.endFrame();
+
+            if (match.over() && !pages.active() && !dlg.active()) { title = true; toTitle(); }
         }
         ctx.save();
     } catch (const std::exception& e) {

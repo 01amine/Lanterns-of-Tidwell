@@ -1,91 +1,39 @@
-# 🏮 Lanterns of Tidewell
+# 🌊 Tidewell: Last Tide
 
-*A cozy pixel-art adventure where you learn game theory without noticing.*
+*A fast survival game in the spirit of social deduction, where you learn game theory by trying to stay alive.*
 
-Tidewell is a small island village whose lanterns don't burn on oil. They burn on **trust**.
-Grandma Ysolde, the old keeper, has vanished at sea, and the lanterns are going dark one by one.
-You play **Wren**, her grandchild. You have to relight them by helping the villagers settle their quarrels.
+A storm, a flood and a tsunami are about to hit the island of Tidewell. You and six villagers have about **2 minutes per disaster** to prepare.
+One player is secretly a **saboteur** who wants the town to drown, and it might be you.
 
-Every quarrel is a **game** in the game-theory sense. You never read a definition.
-You *live* the situation, make choices and see the results. Only afterwards does a page of Ysolde's journal give the idea its name.
+## A round (about 2.5 minutes)
 
----
+1. **Tasks (real time).** Run between glowing stations (sea walls, food store, boats, bell) and press **E**. Sabotaged stations turn red: repair them. Anyone close to a sabotage is "seen nearby".
+2. **The shelter store (secret contribution).** Everyone secretly gives 0-3 rations. Kept rations are your points; given ones are multiplied ×3 and shared by all. A live **payoff matrix (la matrice de gains)** shows the trap.
+3. **Emergency meeting.** Villagers argue according to their strategy, and you vote someone out. The suspicion panel shows **P(saboteur | clues)**, updated with **Bayes' rule** after every clue.
+4. **The wave.** Its strength is drawn from a forecast **probability distribution**. It holds if Safety/10 + Shelter (+ Gate) is at least that strength.
 
-## Who it's for
-
-People with **no higher education and no prior knowledge of game theory**, roughly 14–22 years old: high-school students, young workers, mobile and casual gamers.
-They learn by doing, have short attention spans and play on phones. So the game has:
-
-- one-thumb or one-key controls (walk, talk, choose),
-- chapters shorter than 5 minutes,
-- no formulas and no jargon until the end of a chapter,
-- characters with personalities instead of abstract "Player 1 / Player 2".
-
-## How it teaches: "feel it first, name it later"
-
-1. **Live it.** You face a real dilemma with real stakes (fish, bread, the village's safety).
-2. **See it.** The consequences show up on the map and in a simple board that fills in *as you play*. Nothing is given in advance.
-3. **Name it.** Only then does a journal page appear: *"Scholars call this the Prisoner's Dilemma."* By that point the name just labels something you already understand.
-4. **Prove it.** Small puzzles check that you can recognise the same game in a different setting.
-
-### The villagers *are* the strategies
-
-| Villager | Personality | Strategy name in game theory |
+| Round | Dilemma | Concept |
 |---|---|---|
-| **Bram**, the fisherman | Honest, but returns what you give him | Tit-for-Tat / Copycat |
-| **Silas**, the merchant | Always takes the clever, selfish option | Always Defect |
-| **Pip**, the kid | Trusts everyone | Always Cooperate |
-| **Marta**, the baker | Cheat her once and she never forgives | Grudger (Grim Trigger) |
-| **Fennick**, the scholar | Tests you first, then decides | Detective |
-| **Old Odo**, the monk | Forgives a mistake or two | Tit-for-Two-Tats |
+| Storm | Give rations to the shelter, or keep them? | Payoff matrix, **dominant strategy**, prisoner's dilemma / public goods |
+| Flood | Seal the great gate together, or sandbag your own house? | **Stag Hunt**, two **Nash equilibria**, trust and coordination (gate is better if P(others come) > 50%) |
+| Tsunami | Stay and fortify, or evacuate for a sure thing? | **Probability**, **expected value** (decision tree), **mixed strategies** (the saboteur strikes at random; a predictable saboteur gets caught) |
 
-When players learn "how to deal with Marta", they are learning how a strategy behaves in a repeated game, without being told.
+Each round ends with a short lesson card that uses *your* numbers, and a quick prediction question feeds the mastery map (J / Tab).
 
-## The lanterns (the concepts covered)
+## The villagers are strategies
 
-All seven chapters are playable. Each one takes place in its own area of the island, which opens up as you relight lanterns.
+| Villager | Strategy |
+|---|---|
+| Bram | Copycat (Tit-for-Tat): does what the village did last round |
+| Silas | Always Hoard: never gives, always votes for the favourite |
+| Pip | Always Share: trusts everyone, hates voting |
+| Marta | Grudger: never forgives anyone seen at a sabotage |
+| Fennick | Detective: votes when the Bayes number is high enough, and learns a saboteur-player's habits |
+| Old Odo | Forgiver: needs two pieces of evidence |
 
-| Act | Story | Concept the player discovers |
-|---|---|---|
-| **1. The Harbor** (village pier) | Bram and Silas share one fishing net. Each dawn you put all your fish in the shared basket or hide some under your tarp. | **Prisoner's Dilemma**, **dominant strategy**: hiding is better for you whatever the other person does, but if everyone hides, everyone goes hungry. |
-| **2. The Market** (Market Street) | Five market days trading with Bram, Marta, Fennick and Silas, who remember what you did. Then you bet shells on a live season tournament. | **Repeated games**, **reputation**, why **Tit-for-Tat** works |
-| **3. The Fog** (Fog Cliffs) | Lantern signals across a chasm. The fog flips your green to red. You signal with unforgiving Marta, then forgiving Odo, then predict a foggy tournament. | **Noise and forgiveness**: pure revenge breaks down, a little forgiveness wins |
-| **4. The Reef** (Coral Beach) | Eight seasons choosing how many nets to cast while the coral visibly greys. Then you propose a rule (none, honour system, or a fine) and replay. | **Tragedy of the commons**, public goods, rules and fines |
-| **5. The Hill** (Twin Farms) | Two hunters: chase the great boar together, or catch rabbits safely alone. Then a real-time boat race at a narrow bridge, where you can throw away your oars. | **Stag Hunt** (coordination, several **Nash equilibria**), **Chicken** (commitment, credible threats) |
-| **6. Finale** (Pirate Cove) | Captain Rook offers splits of a treasure, opens a growing "centipede" chest, then tries to guess where you hide the compass. He learns your habits. | **Ultimatum game**, **backward induction**, **mixed strategies** (being unpredictable) |
-| **7. Epilogue** | "Tidewell Evolves": a sandbox where you change the island's rules and watch which personalities spread. | **Evolutionary game theory**: *the rules of the game shape how people behave* |
+Roles are random every run, and the end screen reveals the saboteur and what each strategy did.
 
-### Example: what Act 1 feels like
-
-- Night 1: you fish with Bram. He always shares. Do you?
-- Night 2: you fish with Silas. He always hides…
-- A **"Harbor tally board"** with four "?" squares fills in each time you experience an outcome:
-
-  |               | they share         | they hide          |
-  |---------------|--------------------|--------------------|
-  | **you share** | you 3, them 3      | you 0, them 5      |
-  | **you hide**  | you 5, them 0      | you 1, them 1      |
-
-- Silas whispers: *"Look. If they share, hiding gets you 5 instead of 3. If they hide, hiding gets you 1 instead of 0. Hiding ALWAYS wins."* The board highlights each column as he speaks.
-- Bram answers: *"And when every boat is that clever, everyone gets 1 fish instead of 3. That's why the lantern went out."*
-- Only now does the journal page appear: **"The Trap of the Clever: what is smart for one can be foolish for all."**
-
-The player has just found a **dominant strategy** and the **Prisoner's Dilemma** on their own.
-
-## How we check that players really understood
-
-Learning is measured **through the game**, not with a separate test:
-
-- **Stealth assessment:** every decision is logged. For example, did the player keep trusting Silas, or adapt?
-- **Prediction questions:** before an outcome is revealed, the player predicts it ("A stranger meets Silas once. What does Silas do?"). Correct predictions show understanding, not luck.
-- **Transfer questions:** the same game in a different setting ("Two students share a school project. Slacking is easier, but if both slack the project fails. Have you seen this before?"). Recognising the structure is the real proof of learning.
-- **Journal stars:** each chapter ends with a 0–3 star rating based on these answers.
-- **Retention:** the epilogue's "Night Market" mixes riddles from every chapter to see what players still remember.
-- **Mastery Map:** the journal (J / Tab) shows the stars earned for each of 15 concepts.
-
-All events are saved as JSON lines in `~/Library/Application Support/Tidewell/Lanterns/telemetry.jsonl` (macOS), ready for analysis in the project report.
-
----
+Debug: `TW_DEBUG_ROLE=crew|saboteur` starts a run immediately, and `TW_TASK_TIME=25` shortens the task phase.
 
 ## Technology
 

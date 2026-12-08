@@ -24,6 +24,12 @@ struct Assets {
     Texture* net = nullptr;
     Texture* netFull = nullptr;
     Texture* crane = nullptr;
+    Texture* props = nullptr;    // Cainos top-down props (32px art, drawn at half size)
+    Texture* structs = nullptr;  // Cainos walls / arches
+    Texture* foam = nullptr;     // Tiny Swords: 16 frames of 192x192 foam ring
+    Texture* splash = nullptr;   // 9 frames of 192x192
+    Texture* rocks[2] = {};      // 16 frames of 64x64
+    Texture* adv[3][4] = {};     // player avatar: [idle, run, attack][down, up, left, right], 8 frames of 96x80
     std::map<std::string, Texture*> sheets, faces;   // by character folder name
     std::map<std::string, Texture*> animals;         // 2-frame animal sheets
 
@@ -44,6 +50,16 @@ struct Assets {
         net = r.loadTexture(P("/Backgrounds/Vehicles/FishNet.png"));
         netFull = r.loadTexture(P("/Backgrounds/Vehicles/FishNetFull.png"));
         crane = r.loadTexture(P("/Backgrounds/Vehicles/Crane.png"));
+        props = r.loadTexture(root + "/third_party/cainos_topdown/props.png");
+        structs = r.loadTexture(root + "/third_party/cainos_topdown/struct.png");
+        foam = r.loadTexture(root + "/third_party/tiny_swords/foam.png");
+        splash = r.loadTexture(root + "/third_party/tiny_swords/splash.png");
+        rocks[0] = r.loadTexture(root + "/third_party/tiny_swords/rocks2.png");
+        rocks[1] = r.loadTexture(root + "/third_party/tiny_swords/rocks4.png");
+        const char* anims[3] = {"idle_", "run_", "attack1_"};
+        const char* dirs[4] = {"down", "up", "left", "right"};
+        for (int an = 0; an < 3; ++an)
+            for (int d = 0; d < 4; ++d) adv[an][d] = r.loadTexture(root + "/third_party/adventurer/" + anims[an] + dirs[d] + ".png");
         const std::pair<const char*, const char*> animalFiles[] = {
             {"Cat", "Cat/SpriteSheet.png"}, {"Chicken", "Chicken/SpriteSheetWhite.png"}, {"Dog", "Dog/SpriteSheet.png"},
             {"WildBoar", "WildBoar/SpriteSheet.png"}, {"Hamster", "Hamster/SpriteSheet.png"}, {"Cow", "Cow/SpriteSheetWhite.png"},

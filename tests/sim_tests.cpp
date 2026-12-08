@@ -1,5 +1,7 @@
 #include "sim/tournament.hpp"
 #include "sim/games.hpp"
+#include "sim/survival.hpp"
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 
@@ -70,6 +72,31 @@ int main() {
         ReefGame ruled; ruled.limit = 2; ruled.fine = 2;
         for (int s = 0; s < 20; ++s) ruled.season({2, 2, 2, 2});
         CHECK(free_.collapsed() && !ruled.collapsed()); }
+
+    // --- Last Tide ---
+    {   PublicGoods pg;                       // keeping is dominant, yet all-give beats all-keep
+        auto m = pg.matrix();
+        CHECK(pg.keepIsDominant());
+        CHECK(m[0][0] > m[1][1]);
+        CHECK(std::abs(pg.payoff(3, 18) - 9.0) < 1e-9); }
+    {   Suspicion s(7);
+        s.clue(2, kSeenNearBreak.first, kSeenNearBreak.second);
+        double sum = 0; for (int k = 0; k < 7; ++k) sum += s.p(k);
+        CHECK(std::abs(sum - 1.0) < 1e-9);
+        CHECK(s.p(2) > 1.0 / 7 && s.p(0) < 1.0 / 7 && s.mostLikely() == 2);
+        // P(2 | seen) = .9*(1/7) / (.9/7 + .3*6/7) = 1/3
+        CHECK(std::abs(s.p(2) - 1.0 / 3) < 1e-9);
+        s.clear(2);
+        CHECK(s.p(2) == 0 && std::abs(s.p(0) - 1.0 / 6) < 1e-9); }
+    {   auto t = stormThreat();
+        double total = 0; for (auto [st, pr] : t.dist) total += pr;
+        CHECK(std::abs(total - 1.0) < 1e-9);
+        CHECK(std::abs(t.expected() - (6 * .6 + 10 * .3 + 14 * .1)) < 1e-9);
+        CHECK(std::abs(t.probHeld(10) - 0.9) < 1e-9);
+        CHECK(std::abs(evStay(t, 10, 30, 0) - 27) < 1e-9); }
+    {   auto g = floodGates();
+        CHECK(g.pureEquilibria().size() == 2 && !g.rowDominant(0) && !g.rowDominant(1));
+        CHECK(std::abs(gateThreshold(g) - 0.5) < 1e-9); }
 
     std::printf(failures ? "%d failure(s)\n" : "all sim tests passed\n", failures);
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;

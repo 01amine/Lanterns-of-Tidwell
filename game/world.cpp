@@ -19,7 +19,7 @@ void World::reset(int c, int r) {
     water_.assign(size_t(cols * rows), false);
     props_.clear(); actors.clear(); exits.clear(); lamps.clear();
     seaRow = 999; pierCol = pierEndRow = -1;
-    fog = false; tint = {0, 0, 0, 0}; netFull = false;
+    fog = false; tint = {0, 0, 0, 0}; netFull = false; flood = 0; splashes.clear();
 }
 
 void World::fill(Theme t, unsigned seed) {
@@ -164,10 +164,10 @@ void World::load(const Assets& a, Zone z, const Progress& p) {
         case Zone::Cove: buildCove(p); break;
         default: buildVillage(p);
     }
-    for (auto& l : lamps) l.light = p.done[size_t(l.act)] ? 1.0f : 0.0f;
+    for (auto& l : lamps) l.light = 1.0f;
 }
 
-void World::buildVillage(const Progress& p) {
+void World::buildVillage(const Progress&) {
     reset(44, 38);
     Theme grass{kGrassBx, kGrassBy};
     fill(grass, 7);
@@ -195,20 +195,16 @@ void World::buildVillage(const Progress& p) {
     const int meadow[][2] = {{5, 9}, {9, 16}, {4, 17}, {35, 15}, {38, 8}, {12, 19}};
     for (auto& m : meadow) tree(false, m[0] % 4, float(m[0]), float(m[1]));
 
-    addActor("wren", "Wren", "Boy", 21, 12, Dir::Down).talkable = false;
+    addActor("wren", "You", "adventurer", 21, 12, Dir::Down).talkable = false;
     addActor("bram", "Bram", "Villager2", float(pierCol), float(pierEndRow - 1), Dir::Right);
     addActor("silas", "Silas", "Noble", float(pierCol + 2), float(pierEndRow - 1), Dir::Left);
-    auto& pip = addActor("pip", "Pip", "Child", 18, 11, Dir::Right); pip.wander = p.done[1]; pip.radius = 50;
+    auto& pip = addActor("pip", "Pip", "Child", 18, 11, Dir::Right); pip.radius = 50;
     addActor("marta", "Marta", "Woman", 17, 7, Dir::Down);
     addActor("fennick", "Fennick", "Inspector", 27, 12, Dir::Left);
     addActor("odo", "Old Odo", "Master", 6, 13, Dir::Right);
     auto& cat = addActor("cat", "Mittens", "animal:Cat", 11, 18, Dir::Left); cat.wander = true; cat.radius = 30;
     auto& hen = addActor("hen", "Hen", "animal:Chicken", 12, 9, Dir::Right); hen.wander = true; hen.talkable = false;
 
-    exits.push_back({tiles(21, 0, 23, 0), Zone::Market, 21 * kTile + 8, 25 * kTile, 1, "Pip", "The market's shut until the harbor quarrel is sorted out. Help Bram and Silas first!"});
-    exits.push_back({tiles(43, 12, 43, 14), Zone::Cliffs, 2 * kTile, 14 * kTile, 2, "Old Odo", "The cliff road is wrapped in fog. Come back once the market lantern burns again."});
-    exits.push_back({tiles(43, 18, 43, 19), Zone::Reef, 3 * kTile, 7 * kTile, 3, "Fennick", "The beach families are... tense. Relight the fog lantern first, then we'll talk reefs."});
-    exits.push_back({tiles(0, 12, 0, 14), Zone::Hill, 37 * kTile, 14 * kTile, 4, "Marta", "The farm road? Kael and Juno aren't talking to anyone. Sort out the reef first."});
     scatter(99, 150, 0, {tiles(14, 9, 29, 17), tiles(20, 0, 24, 21), tiles(27, 11, 43, 15), tiles(0, 11, 16, 15), tiles(29, 17, 43, 20)});
 }
 
@@ -356,6 +352,8 @@ Actor* World::find(const std::string& id) {
 }
 
 void World::update(float dt, float time) {
+    for (auto& sp : splashes) sp.t += dt;
+    std::erase_if(splashes, [](const Splash& sp) { return sp.t > 0.7f; });
     static std::mt19937 rng(5);
     for (size_t i = 1; i < actors.size(); ++i) {
         Actor& a = actors[i];
@@ -412,6 +410,39 @@ void World::draw(VkContext& r, const Assets& a, const Camera& cam, float time, c
                 float sx, sy; S(c * kTile + 4 + ph * 3, row * kTile + 8, sx, sy);
                 r.rect(sx, sy, 6 * z, 1 * z, {1, 1, 1, 0.35f + 0.25f * ph});
             }
+    // animated foam strip along a waterline at world y (Tiny Swords foam, 64px art drawn at 1/4)
+    auto foamLine = [&](float wy, float phase) {
+        if (!a.foam) return;
+        for (int c = c0 - 1; c <= c1 + 1; ++c) {
+            int f = int(time * 10 + c * 3 + phase) % 16;
+            float sx, sy; S(c * kTile - 4, wy - 3, sx, sy);
+            r.sprite(a.foam, {f * 192.0f + 48, 120, 96, 36}, sx, sy, 24 * z, 9 * z);
+        }
+    };
+    if (seaRow < rows) {
+        foamLine((seaRow + 1) * kTile, 0);
+        if (zone == Zone::Village)   // rocks standing in the sea
+            for (int i = 0; i < 5; ++i) {
+                float wx = (3 + i * 9 + (i % 2) * 3) * kTile, wy = (seaRow + 3 + (i % 3)) * kTile;
+                if (std::abs(wx - (pierCol + 1) * kTile) < 40) continue;
+                int f = int(time * 8 + i * 5) % 16;
+                float sx, sy; S(wx, wy, sx, sy);
+                r.sprite(a.rocks[i % 2], {f * 64.0f, 0, 64, 64}, sx, sy, 16 * z, 16 * z);
+            }
+    }
+    // rising water (Last Tide): flood = rows of land under water above the shoreline
+    if (flood > 0.01f) {
+        float top = (seaRow + 1 - flood) * kTile + std::sin(time * 2.0f) * 1.5f, sx, sy;
+        S(0, top, sx, sy);
+        r.rect(0, sy, r.width(), r.height() - sy, {0.28f, 0.6f, 0.72f, 0.6f});
+        foamLine(top, 7);
+    }
+    for (auto& sp : splashes) {
+        int f = int(sp.t * 14);
+        if (f >= 9 || !a.splash) continue;
+        float sx, sy; S(sp.x - 24, sp.y - 30, sx, sy);
+        r.sprite(a.splash, {f * 192.0f, 0, 192, 192}, sx, sy, 48 * z, 48 * z);
+    }
     // coral reef (Coral Beach): colour and fish follow reef health
     if (zone == Zone::Reef) {
         std::mt19937 rng(3);
@@ -475,6 +506,14 @@ void World::draw(VkContext& r, const Assets& a, const Camera& cam, float time, c
                 int frame = int(time * (act.moving ? 6 : 2) + act.homeX) % 2;
                 S(act.x - fw / 2, act.y - 15, sx, sy);
                 r.sprite(tex->second, {frame * fw, 0, fw, 16}, sx, sy, fw * z, 16 * z, {1, 1, 1, 1}, act.dir == Dir::Right);
+                continue;
+            }
+            if (act.sheet == "adventurer") {   // 96x80 cells, feet at (48, 58); drawn a bit over half size
+                int an = act.acting ? 2 : act.moving ? 1 : 0;
+                int frame = int((act.acting || act.moving ? act.anim * 12 : time * 6)) % 8;
+                const float k = 0.55f;
+                S(act.x - 48 * k, act.y - 58 * k, sx, sy);
+                r.sprite(a.adv[an][int(act.dir)], {frame * 96.0f, 0, 96, 80}, sx, sy, 96 * k * z, 80 * k * z);
                 continue;
             }
             int frame = act.moving ? int(act.anim * 8) % 4 : 0;
