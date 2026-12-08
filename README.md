@@ -5,6 +5,8 @@
 A storm, a flood and a tsunami are about to hit the island of Tidewell. You and six villagers have about **2 minutes per disaster** to prepare.
 One player is secretly a **saboteur** who wants the town to drown, and it might be you.
 
+📘 **Full design and game theory guide, with diagrams:** [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md)
+
 ## A round (about 2.5 minutes)
 
 1. **Tasks (real time).** Run between glowing stations (sea walls, food store, boats, bell) and press **E**. Sabotaged stations turn red: repair them. Anyone close to a sabotage is "seen nearby".
